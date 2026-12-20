@@ -145,7 +145,7 @@ const FALLBACKS: Partial<Record<HypothesisKind, (targetId: string) => string>> =
     return `遇到 ${tool} 报 ${code} 时不要重试同一调用，改用别的工具或换参数。`
   },
   'preference': () => '回答先用一句话给结论，再展开细节；不要用空开场。',
-  'experience': () => '把这次做对的做法记成一条可复用的规则，而不是一句总结。',
+  'experience': () => '把这次做对的做法记成一条可复用的规则：遇到什么情况就做什么，不要写成形容词。',
   'fewshot-add': () => '第一次就按范例的格式和步骤做，不要先探索再回头改。',
   'tool-description': targetId => `在 ${targetId} 的描述里写清什么时候用、什么时候不要用、失败时先看哪个字段。`,
   'skill-distill': () => '把步骤写成可执行的顺序：先做什么、再做什么、怎么验证。',

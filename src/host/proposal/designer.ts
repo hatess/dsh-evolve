@@ -84,9 +84,24 @@ export function resolveTarget(hypothesis: Hypothesis, options: DesignOptions = {
   return { targetType: declared, targetId: hypothesis.targetId, layer: hypothesis.layer, mapped: false }
 }
 
-/** Build the op value for one hypothesis from its executable instruction. */
+/**
+ * Build the op value for one hypothesis from its executable instruction.
+ *
+ * When a virtual target was remapped, the value must match the RESOLVED target
+ * type, not the hypothesis kind: a `tool-strategy` mapped to
+ * `prompt-section`/`cost-discipline` has to carry `{ text }`, because
+ * `renderJournalRules` reads `text` for a prompt section. Generating
+ * `{ toolName, whenToUse }` there would write a value nothing ever reads.
+ */
 function opValue(hypothesis: Hypothesis, target: ResolvedTarget, instruction: string): unknown {
   const evidence = hypothesis.evidence.join('；')
+  if (target.mapped) {
+    if (target.targetType === 'prompt-section') return { text: instruction }
+    if (target.targetType === 'tool-description') return { description: instruction }
+    // No other target type is reachable from a remap today; keep the shape
+    // honest rather than silently writing a value the renderer cannot read.
+    return { text: instruction, targetType: target.targetType }
+  }
   switch (hypothesis.kind) {
     case 'prompt-tweak':
       return { text: instruction }

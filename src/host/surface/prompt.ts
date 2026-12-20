@@ -13,7 +13,7 @@
  */
 
 import type { Runtime } from '../runtime.ts'
-import type { ExperienceRecord } from '../ledger/domain.ts'
+import type { ExperienceRecord, JournalEntry } from '../ledger/domain.ts'
 
 /** The prompt section name. */
 export const LEARNED_SECTION = 'Evolve:learned'
@@ -22,26 +22,78 @@ export const MEMORY_CONTEXT = 'Evolve:memory'
 /** The skill provider name. */
 export const SKILL_PROVIDER = 'Evolve'
 
+/** The config-layer target types whose effective value lives in the journal. */
+const JOURNAL_TARGETS: ReadonlySet<string> = new Set(['prompt-section', 'tool-description'])
+
+/**
+ * Render the config-layer rules applied through the journal.
+ *
+ * `prompt-section` and `tool-description` changes are journalled rather than
+ * stored in a table, so the prompt has to read the journal: the latest
+ * un-rolled-back entry per `(targetType, targetId)` is the effective value, and
+ * a rolled-back entry stops rendering. `tool-description` is rendered as a
+ * prompt line rather than a registry mutation, because re-registering a tool in
+ * the same scope throws.
+ *
+ * @param runtime - the runtime.
+ * @returns the rendered rules, or `''` when there are none.
+ */
+export function renderJournalRules(runtime: Runtime): string {
+  const latest = new Map<string, JournalEntry>()
+  for (const entry of runtime.ledger.listJournal()) {
+    if (!JOURNAL_TARGETS.has(entry.targetType)) continue
+    if (entry.rolledBackAt !== undefined) continue
+    const key = `${entry.targetType}::${entry.targetId}`
+    const existing = latest.get(key)
+    if (existing === undefined || entry.appliedAt >= existing.appliedAt) latest.set(key, entry)
+  }
+  const lines: string[] = []
+  for (const entry of latest.values()) {
+    const value = entry.after
+    if (value === null || typeof value !== 'object') continue
+    const record = value as Record<string, unknown>
+    if (entry.targetType === 'prompt-section') {
+      // Compatibility: a `tool-strategy` remapped to `prompt-section` before the
+      // value shape was fixed wrote `{ whenToUse }` instead of `{ text }`. Read
+      // it so those stored records still reach the prompt.
+      const text = typeof record.text === 'string'
+        ? record.text.trim()
+        : typeof record.whenToUse === 'string' ? record.whenToUse.trim() : ''
+      if (text.length > 0) lines.push(`- ${text}`)
+    } else {
+      const description = typeof record.description === 'string' ? record.description.trim() : ''
+      if (description.length > 0) lines.push(`- 工具 ${entry.targetId}：${description}`)
+    }
+  }
+  return lines.length === 0 ? '' : `以下是已生效的配置层规则，优先采用：\n${lines.join('\n')}`
+}
+
 /** Render the capability-layer learnings. */
 export function renderCapability(runtime: Runtime): string {
-  const lines: string[] = []
+  const learned: string[] = []
   for (const fewshot of runtime.ledger.listFewshots()) {
     if (!fewshot.enabled) continue
-    lines.push(`- [${fewshot.taskClass}] ${fewshot.trigger}: ${fewshot.example}`)
+    learned.push(`- [${fewshot.taskClass}] ${fewshot.trigger}: ${fewshot.example}`)
   }
   for (const strategy of runtime.ledger.listStrategies()) {
     if (!strategy.enabled) continue
-    lines.push(`- 工具策略 ${strategy.toolName}（${strategy.taskClass}）：用 ${strategy.whenToUse}；不用 ${strategy.whenNotToUse}`)
+    learned.push(`- 工具策略 ${strategy.toolName}（${strategy.taskClass}）：用 ${strategy.whenToUse}；不用 ${strategy.whenNotToUse}`)
   }
   for (const pitfall of runtime.ledger.listPitfalls()) {
     if (!pitfall.enabled) continue
-    lines.push(`- 已知陷阱 ${pitfall.pattern}：${pitfall.avoidance}`)
+    learned.push(`- 已知陷阱 ${pitfall.pattern}：${pitfall.avoidance}`)
   }
   for (const entry of runtime.ledger.listExperiences()) {
     if (entry.archived || entry.kind !== 'skill-distill') continue
-    lines.push(`- 技能 ${entry.trigger}：${entry.content}`)
+    learned.push(`- 技能 ${entry.trigger}：${entry.content}`)
   }
-  return lines.length === 0 ? '' : `以下是从历史会话蒸馏出的能力层经验，优先采用：\n${lines.join('\n')}`
+  const blocks: string[] = []
+  if (learned.length > 0) blocks.push(`以下是从历史会话蒸馏出的能力层经验，优先采用：\n${learned.join('\n')}`)
+  // The journal rules are a separate block: they are config-layer writes, not
+  // distilled capability entries, and must not be rendered twice.
+  const rules = renderJournalRules(runtime)
+  if (rules !== '') blocks.push(rules)
+  return blocks.join('\n\n')
 }
 
 /** Render the memory-layer learnings. */
