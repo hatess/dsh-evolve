@@ -15,6 +15,7 @@ import { designChangeSet } from './proposal/designer.ts'
 import { renderDryRun } from './proposal/diff.ts'
 import { applyChangeSet } from './apply/applier.ts'
 import type { ApplyOutcome } from './apply/applier.ts'
+import { withTargetEnv } from './apply/targets/index.ts'
 import { advanceOutcomes } from './outcomes/observer.ts'
 import { updatePosterior } from './confidence/posteriors.ts'
 import { distillAll } from './memory/distiller.ts'
@@ -179,9 +180,12 @@ export async function dryRunCandidate(runtime: Runtime, candidateId: string): Pr
   const change = changeOf(runtime, candidate)
   if (change === undefined) return { ok: false, error: 'candidate has no change set' }
   const reads: Record<string, unknown> = {}
+  // `read` needs the target env bound, exactly like the applier's `before`
+  // snapshot; without it every adapter throws `target env is not bound`.
+  const env = { ledger: runtime.ledger, config: runtime.config, host: runtime.ctx }
   for (const op of change.ops) {
     const target = runtime.targets[op.targetType]
-    reads[`${op.targetType}/${op.targetId}`] = target.read(op)
+    reads[`${op.targetType}/${op.targetId}`] = withTargetEnv(env, () => target.read(op))
   }
   const output = renderDryRun(change.ops, reads)
   await runtime.ledger.putCandidate({ ...candidate, status: 'dry_ran', dryRunOutput: output, updatedAt: runtime.now() })
