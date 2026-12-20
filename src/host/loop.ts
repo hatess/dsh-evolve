@@ -33,6 +33,9 @@ const OPEN_STATUSES = new Set(['observed', 'proposed', 'dry_ran', 'awaiting_revi
 export async function propose(runtime: Runtime, sessionId?: string): Promise<CandidateRecord[]> {
   const policy = runtime.ledger.readPolicy()
   if (!policy.enabled) return []
+  // `off` neither proposes nor applies; `dry-run` still designs candidates, it
+  // only refuses to apply them (the gate enforces that).
+  if (policy.mode === 'off') return []
   const sessionIds = sessionId === undefined
     ? runtime.windows().map(window => window.sessionId)
     : [sessionId]
@@ -133,8 +136,17 @@ export async function approveCandidate(runtime: Runtime, candidateId: string, ap
       { appliedBy, mode, evidence: candidate.evidence, candidateId: candidate.id },
     )
     if (!result.ok) {
+      // A mode refusal is not a rejection: `dry-run` and `off` never write, so
+      // the candidate stays waiting for the user to switch the mode. Any other
+      // failure keeps the existing `rejected` behaviour.
+      const policyMode = runtime.ledger.readPolicy().mode
+      const keepStatus = policyMode === 'dry-run' || policyMode === 'off'
       const current = runtime.ledger.getCandidate(candidateId) ?? candidate
-      await runtime.ledger.putCandidate({ ...current, status: 'rejected', updatedAt: runtime.now() })
+      await runtime.ledger.putCandidate({
+        ...current,
+        status: keepStatus ? candidate.status : 'rejected',
+        updatedAt: runtime.now(),
+      })
     }
     return result
   })

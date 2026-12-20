@@ -43,6 +43,12 @@ export interface CandidateCardProps {
   budget?: CandidateBudget
   /** The panel's in-flight key, so this row's buttons can show their own. */
   busy: string | null
+  /**
+   * The policy mode. `dry-run` and `off` never write, so the approve button is
+   * disabled with the mode's own hint as its reason. This is a UX guard only;
+   * the Host gate still refuses the write.
+   */
+  mode?: string
   t: Translate
   onApprove: (id: string) => void
   onDryRun: (id: string) => void
@@ -128,6 +134,12 @@ export function CandidateCard(props: CandidateCardProps) {
         small: true,
         variant: 'primary',
         busy: busy === `approve:${id}`,
+        // `dry-run` and `off` never write; the Host gate refuses anyway, so this
+        // only stops the user from pressing a button that cannot work.
+        disabled: props.mode === 'dry-run' || props.mode === 'off',
+        title: props.mode === 'dry-run' || props.mode === 'off'
+          ? t(`mode.hint.${props.mode}` as Parameters<Translate>[0])
+          : undefined,
         onClick: () => props.onApprove(id),
       }, t('ledger.approve')),
       h(Btn, {

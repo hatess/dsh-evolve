@@ -79,6 +79,9 @@ export function evaluateGate(input: GateInput): GateResult {
   const { policy, changeSet, posterior, evidence, now, ledger, mode, appliedBy } = input
   if (!policy.enabled) return { ok: false, reason: 'Evolve is disabled', auto: false }
   if (mode === 'off') return { ok: false, reason: 'mode is off', auto: false }
+  // `dry-run` designs and previews but never writes. The check belongs here, in
+  // the gate, so no caller can bypass it by forgetting to check the mode.
+  if (mode === 'dry-run') return { ok: false, reason: 'mode is dry-run', auto: false }
   const forbidden = forbiddenHit(policy, changeSet)
   if (forbidden !== undefined) return { ok: false, reason: `target is forbidden: ${forbidden}`, auto: false }
   const notAllowed = allowedHit(policy, changeSet)

@@ -374,6 +374,7 @@ export function SelfIteratePanel(props: PanelProps) {
     dryRunOutput: state.dryRun !== null && state.dryRun.id === candidate.id ? state.dryRun.output : candidate.dryRunOutput,
     budget: { used: state.loop.budgetUsed, max: state.loop.budgetMax },
     busy,
+    mode: state.loop.mode,
     t,
     onApprove: id => void run(`approve:${id}`, () => apiPost('approve', { candidateId: id }), 'toast.applied'),
     onDryRun: id => void run(`dry:${id}`, async () => {
