@@ -34,8 +34,14 @@ import { injectExperiences } from './memory/injector.ts'
 /** Cordis plugin name. */
 export const name = 'Evolve'
 
-/** Hard dependencies; everything else is joined optionally. */
-export const inject = ['storageDomain', 'sessionProjections']
+/**
+ * Hard dependencies. `sessions` and `tools` must be listed here: Cordis only
+ * lets a context read a service through `ctx.get(name)` when the name is in the
+ * fiber's inject list (`locate()` in `cordis/lib/index.js`), so without them
+ * `ctx.get('sessions')` returns `undefined` and `runtime.windows()` silently
+ * returns `[]` — the panel then shows an all-zero dashboard.
+ */
+export const inject = ['storageDomain', 'sessionProjections', 'sessions', 'tools']
 
 /** The row's Config schema. */
 export const Config = ConfigSchema

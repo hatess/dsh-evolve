@@ -69,6 +69,11 @@ export function createRuntime(input: {
   now?: () => number
 }): Runtime {
   const now = input.now ?? Date.now
+  // `sessions` and `tools` are read through `ctx.get(...)`, which Cordis only
+  // resolves for a name in the fiber's inject list (`locate()` in
+  // `cordis/lib/index.js`). `index.ts` therefore declares both in `inject`;
+  // the `undefined` guards below stay as a fallback for a profile that lacks
+  // the service.
   const sessionOf = (sessionId: string): Session | undefined => {
     const sessions = input.ctx.get('sessions')
     return sessions?.get(sessionId as never)
