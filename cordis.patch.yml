@@ -1,0 +1,52 @@
+# dsh-evolve — bundle patch
+#
+# 只 insert 自己的行；不覆盖任何 shipped 行，不修改 profile patch 的其他内容。
+# `inject` 只声明硬依赖（缺任一服务则本插件不挂载）；其余服务在 apply 内用
+# ctx.inject([...], ...) 可选接入，保证在缺少 webServer / actionCards 等的
+# 部署里仍能降级运行。
+- insert:
+    - id: dsh-evolve
+      name: 'dsh-evolve'
+      inject:
+        - storageDomain
+        - sessionProjections
+      config:
+        enabled: true
+        mode: confirm
+        siWeights:
+          S1: 0.30
+          S2: 0.20
+          S3: 0.15
+          S4: 0.15
+          S5: 0.10
+          S6: 0.10
+          S7: 0.10
+        maxChangesPerWindow: 5
+        windowMs: 86400000
+        cooldownMs: 600000
+        minSamples: 5
+        autoThreshold: 0.6
+        autoFloor: 0.5
+        capabilityMinSamples: 8
+        capabilityAutoThreshold: 0.65
+        memoryAutoAllowed: false
+        explorationRate: 0.15
+        decayHalfLifeMs: 2592000000
+        maxExperiences: 500
+        llmGeneratorEnabled: false
+        allowedTargets:
+          - prompt-section
+          - tool-description
+          - plugin-config
+          - settings
+          - fewshot
+          - tool-strategy
+          - skill
+          - pitfall
+          - preference
+          - project-context
+          - experience
+        forbiddenTargets:
+          - preset-standard
+          - preset-cordis
+          - '@deepseek-ai/*'

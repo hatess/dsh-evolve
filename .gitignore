@@ -1,0 +1,19 @@
+# dependencies (the profile links this package; its own node_modules is local)
+node_modules/
+
+# build output that is not shipped
+dist/
+coverage/
+
+# logs and packaging
+*.log
+*.tgz
+npm-debug.log*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# a local clone of the market repo used to prepare a PR
+market/awesome-dsh-plugin/.git/
+market/awesome-dsh-plugin/node_modules/
