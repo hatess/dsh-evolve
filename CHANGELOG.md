@@ -24,7 +24,7 @@ outcome measurement against a control window, a Beta posterior per
   demotion.
 - The `self_iterate` storage domain (version 2) with twelve tables and a policy
   singleton.
-- The owner-admitted HTTP route `/dsh-evolve/api`, the left-sidebar entry,
+- The hatess-admitted HTTP route `/dsh-evolve/api`, the left-sidebar entry,
   the main panel, the settings sections, and the `/iterate` command.
 - Two model-facing tools: `self_iterate_insights` (read-only) and
   `self_iterate_propose` (propose-only). There is deliberately no apply tool.
@@ -64,4 +64,4 @@ outcome measurement against a control window, a Beta posterior per
   while the client now reads `text()`, `ok`, `status`, and `statusText`. The
   stubs return real `Response` objects.
 
-[2.0.0]: https://github.com/OWNER/dsh-evolve/releases/tag/v2.0.0
+[2.0.0]: https://github.com/hatess/dsh-evolve/releases/tag/v2.0.0

@@ -1,5 +1,5 @@
-url: https://github.com/OWNER/dsh-evolve
-name: OWNER/dsh-evolve
+url: https://github.com/hatess/dsh-evolve
+name: hatess/dsh-evolve
 category: memory
 description:
   en: Records how the agent performs, proposes concrete improvements to its prompt, tools, skills and memory, and measures whether each change actually helped before it becomes a habit.

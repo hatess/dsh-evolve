@@ -4,7 +4,7 @@
   "type": "module",
   "description": "让智能体越来越聪明：三层学习（配置层/能力层/记忆层）+ 效果度量闭环 + 置信度解锁 auto + 跨会话经验库。",
   "license": "MIT",
-  "author": "AUTHOR_NAME",
+  "author": "hatess",
   "keywords": [
     "dsh-plugin",
     "deepseek-harness",
@@ -14,13 +14,13 @@
     "learning-loop",
     "dsh"
   ],
-  "homepage": "https://github.com/OWNER/dsh-evolve#readme",
+  "homepage": "https://github.com/hatess/dsh-evolve#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/OWNER/dsh-evolve.git"
+    "url": "git+https://github.com/hatess/dsh-evolve.git"
   },
   "bugs": {
-    "url": "https://github.com/OWNER/dsh-evolve/issues"
+    "url": "https://github.com/hatess/dsh-evolve/issues"
   },
   "exports": {
     ".": "./lib/index.js",
