@@ -141,6 +141,7 @@ async function applyLocked(env: ApplierEnv, changeSet: ChangeSet, options: Apply
   }
 
   const baseline = env.baseline
+  const baselineEnd = baseline?.counts.turns ?? 0
   await env.ledger.putOutcome({
     id: outcomeId,
     changeId: changeSet.id,
@@ -151,9 +152,16 @@ async function applyLocked(env: ApplierEnv, changeSet: ChangeSet, options: Apply
     taskClass: env.taskClass,
     baselineWindow: baseline === undefined
       ? { startSeq: 0, endSeq: 0, metrics: {}, si: 0 }
-      : { startSeq: 0, endSeq: baseline.counts.turns, metrics: baseline.metrics, si: baseline.si },
-    treatmentWindow: null,
+      : { startSeq: 0, endSeq: baselineEnd, metrics: baseline.metrics, si: baseline.si },
+    // The treatment window opens where the baseline ended; measuring extends
+    // its end as the session accumulates turns.
+    treatmentWindow: { startSeq: baselineEnd, endSeq: baselineEnd },
     status: 'registered',
+    // The metric and direction the hypothesis named, so measurement never
+    // guesses from the change type.
+    expectedMetric: changeSet.expected.metric,
+    expectedDirection: changeSet.expected.direction,
+    expectedMinDeltaPct: changeSet.expected.minDeltaPct,
     registeredAt: now,
   })
 

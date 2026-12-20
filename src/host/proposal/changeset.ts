@@ -11,7 +11,7 @@
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { TARGET_LAYER, TARGET_TYPES } from '../ledger/domain.ts'
-import type { ChangeOp, ChangeRecord, HypothesisKind, Layer, TargetType } from '../ledger/domain.ts'
+import type { ChangeOp, ChangeRecord, HypothesisKind, Layer, MetricKey, TargetType } from '../ledger/domain.ts'
 import type { Hypothesis } from '../signals/taxonomy.ts'
 
 /** A designed change set. */
@@ -23,6 +23,12 @@ export interface ChangeSet {
   changeType: HypothesisKind
   targetId: string
   ops: ChangeOp[]
+  /**
+   * The effect the hypothesis predicted. Carried through to the outcome
+   * observation so measurement uses the metric the hypothesis named instead of
+   * guessing one from the change type.
+   */
+  expected: { metric: MetricKey; direction: 'up' | 'down'; minDeltaPct: number }
   changeSetHash: string
   status: ChangeRecord['status']
   createdAt: number
@@ -102,6 +108,7 @@ export function createChangeSet(hypothesis: Hypothesis, ops: ChangeOp[], now: nu
     changeType: hypothesis.kind,
     targetId: hypothesis.targetId,
     ops,
+    expected: hypothesis.expected,
     changeSetHash: changeSetHash(identity),
     status: 'designed',
     createdAt: now,

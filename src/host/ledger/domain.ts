@@ -263,6 +263,15 @@ export const outcomeSchema = z.object({
   status: z.enum(OUTCOME_STATUSES),
   confoundedBy: z.array(z.string()).optional(),
   result: outcomeResultSchema.optional(),
+  /**
+   * The metric and direction the hypothesis actually targeted. Optional so
+   * records written before this field existed still load; they are marked
+   * `expired` by the outcome repair instead of being measured on a guessed
+   * metric.
+   */
+  expectedMetric: metricKeySchema.optional(),
+  expectedDirection: z.enum(['up', 'down']).optional(),
+  expectedMinDeltaPct: z.number().optional(),
   registeredAt: z.number().int().nonnegative(),
   measuredAt: z.number().int().nonnegative().optional(),
 })

@@ -11,6 +11,7 @@ import type { Ledger } from '../ledger/store.ts'
 import { nextId } from '../ledger/store.ts'
 import type { MetricWindow } from '../metrics/aggregator.ts'
 import type { ChangeSet } from '../proposal/changeset.ts'
+import { priorPosterior, updatePosterior } from '../confidence/posteriors.ts'
 import { measureOutcome } from './measuring.ts'
 
 /** Register one outcome observation for an applied change. */
@@ -21,6 +22,7 @@ export function registerOutcome(
   taskClass: string,
   now: number,
 ): OutcomeRecord {
+  const baselineEnd = baseline?.counts.turns ?? 0
   const record: OutcomeRecord = {
     id: nextId('outc'),
     changeId: changeSet.id,
@@ -31,9 +33,12 @@ export function registerOutcome(
     taskClass,
     baselineWindow: baseline === undefined
       ? { startSeq: 0, endSeq: 0, metrics: {}, si: 0 }
-      : { startSeq: 0, endSeq: baseline.counts.turns, metrics: baseline.metrics, si: baseline.si },
-    treatmentWindow: null,
+      : { startSeq: 0, endSeq: baselineEnd, metrics: baseline.metrics, si: baseline.si },
+    treatmentWindow: { startSeq: baselineEnd, endSeq: baselineEnd },
     status: 'registered',
+    expectedMetric: changeSet.expected.metric,
+    expectedDirection: changeSet.expected.direction,
+    expectedMinDeltaPct: changeSet.expected.minDeltaPct,
     registeredAt: now,
   }
   return record
@@ -71,6 +76,7 @@ export function advanceOutcomes(ledger: Ledger, windows: readonly MetricWindow[]
       status: measured.status,
       ...measured.result === undefined ? {} : { result: measured.result },
       ...measured.confoundedBy === undefined ? {} : { confoundedBy: measured.confoundedBy },
+      ...measured.treatmentWindow === undefined ? {} : { treatmentWindow: measured.treatmentWindow },
       ...measured.status === 'measured' ? { measuredAt: now } : {},
     }
     if (next.status !== outcome.status || next.result !== undefined) {
@@ -79,4 +85,49 @@ export function advanceOutcomes(ledger: Ledger, windows: readonly MetricWindow[]
     }
   }
   return settled
+}
+
+/** What the legacy-outcome repair changed. */
+export interface OutcomeRepair {
+  /** Outcomes marked `expired` because they predate `expectedMetric`. */
+  expired: number
+  /** Posteriors rebuilt from the remaining valid measurements. */
+  rebuilt: number
+}
+
+/**
+ * Repair outcomes written before `expectedMetric` existed.
+ *
+ * Those records were measured on a metric guessed from the change type, which
+ * for a `down` metric is usually the wrong one, so their verdicts are
+ * meaningless. They are marked `expired`, and every posterior is rebuilt from
+ * the remaining valid measurements so the wrong verdicts stop polluting them.
+ *
+ * Idempotent: when no legacy outcome exists it does nothing.
+ *
+ * @param ledger - the ledger.
+ * @param now - the repair timestamp.
+ * @returns what changed.
+ */
+export function repairOutcomes(ledger: Ledger, now: number): OutcomeRepair {
+  const legacy = ledger.listOutcomes().filter(outcome => outcome.status === 'measured' && outcome.expectedMetric === undefined)
+  if (legacy.length === 0) return { expired: 0, rebuilt: 0 }
+  for (const outcome of legacy) {
+    void ledger.putOutcome({ ...outcome, status: 'expired' })
+  }
+  for (const posterior of ledger.listPosteriors()) {
+    void ledger.putPosterior(priorPosterior(posterior.changeType, posterior.targetId, posterior.layer))
+  }
+  const valid = ledger.listOutcomes()
+    .filter(outcome => outcome.status === 'measured' && outcome.expectedMetric !== undefined)
+    .sort((left, right) => (left.measuredAt ?? 0) - (right.measuredAt ?? 0))
+  let rebuilt = 0
+  for (const outcome of valid) {
+    const updated = updatePosterior(ledger, outcome, now)
+    if (updated !== undefined) {
+      void ledger.putPosterior(updated)
+      rebuilt += 1
+    }
+  }
+  return { expired: legacy.length, rebuilt }
 }

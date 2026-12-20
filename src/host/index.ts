@@ -28,6 +28,7 @@ import { registerCommands } from './surface/commands.ts'
 import { registerPrompt } from './surface/prompt.ts'
 import { registerCandidateCards } from './guard/approval.ts'
 import { approveCandidate, measureNow, rejectCandidate, dryRunCandidate, runAuto } from './loop.ts'
+import { repairOutcomes } from './outcomes/observer.ts'
 import { injectExperiences } from './memory/injector.ts'
 
 /** Cordis plugin name. */
@@ -145,6 +146,13 @@ export async function apply(ctx: Context, config: Partial<Config> | undefined): 
   }, 'Evolve: metrics projection')
 
   const runtime = createRuntime({ ctx, config: resolved, ledger, targets, projection })
+  // One-time outcome repair: observations written before `expectedMetric`
+  // existed were measured on a guessed metric (wrong for every `down` metric),
+  // so they are expired and the posteriors are rebuilt from valid measurements.
+  const outcomeRepair = repairOutcomes(ledger, runtime.now())
+  if (outcomeRepair.expired > 0) {
+    console.warn(`[Evolve] outcome repair: expired ${outcomeRepair.expired} legacy observation(s), rebuilt ${outcomeRepair.rebuilt} posterior(s)`)
+  }
   if (!resolved.enabled) return
 
   registerRoute(runtime)

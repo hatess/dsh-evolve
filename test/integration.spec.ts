@@ -51,6 +51,7 @@ function fakeRuntime(): { runtime: Runtime; ledger: ReturnType<typeof createFake
     windowOf: () => WINDOW,
     windows: () => [WINDOW],
     taskClassOf: () => 'code',
+    knownTools: () => new Set(['bash', 'fs-read', 'web_search']),
   } as unknown as Runtime
   return { runtime, ledger }
 }

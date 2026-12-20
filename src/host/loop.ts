@@ -50,8 +50,13 @@ export async function propose(runtime: Runtime, sessionId?: string): Promise<Can
     for (const hypothesis of hypotheses) {
       const key = `${hypothesis.kind}::${hypothesis.targetId}`
       if (existing.has(key)) continue
-      const changeSet = designChangeSet(hypothesis, runtime.now())
-      if (changeSet === undefined) continue
+      const changeSet = designChangeSet(hypothesis, runtime.now(), undefined, { knownTools: runtime.knownTools() })
+      if (changeSet === undefined) {
+        // Either the summary was empty or the generated content was only a
+        // restatement. Neither belongs in the review queue.
+        console.warn(`[Evolve] rejected hypothesis ${hypothesis.id}: no actionable instruction for ${hypothesis.kind}/${hypothesis.expected.metric}`)
+        continue
+      }
       const candidate: CandidateRecord = {
         id: nextId('cand'),
         hypothesisId: hypothesis.id,

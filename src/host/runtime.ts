@@ -36,6 +36,11 @@ export interface Runtime {
   windows(): MetricWindow[]
   /** The task class of one session, defaulting to `general`. */
   taskClassOf(sessionId: string): string
+  /**
+   * The real tool names, when the tool registry is reachable. `undefined` when
+   * it is not, in which case only the known-virtual targets are mapped.
+   */
+  knownTools(): ReadonlySet<string> | undefined
 }
 
 /** The counts block of one projection state. */
@@ -92,5 +97,16 @@ export function createRuntime(input: {
       return sessions.list().map(session => windowOf(session.id)).filter((window): window is MetricWindow => window !== undefined)
     },
     taskClassOf: sessionId => stateOf(sessionId)?.taskClass ?? 'general',
+    knownTools() {
+      try {
+        const tools = input.ctx.get('tools')
+        if (tools === undefined) return undefined
+        return new Set(tools.getAll().map(tool => tool.name))
+      } catch {
+        // The tool registry is optional; an unreachable one means "unknown",
+        // not "no tools".
+        return undefined
+      }
+    },
   }
 }

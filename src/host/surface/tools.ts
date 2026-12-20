@@ -132,8 +132,8 @@ export function registerTools(runtime: Runtime): void {
         evidence: input.evidence,
         confidence: 0.5,
       }
-      const changeSet = designChangeSet(hypothesis, runtime.now())
-      if (changeSet === undefined) return { ok: false, candidateId: '', error: 'could not design a change set' }
+      const changeSet = designChangeSet(hypothesis, runtime.now(), undefined, { knownTools: runtime.knownTools() })
+      if (changeSet === undefined) return { ok: false, candidateId: '', error: 'the generated instruction is not actionable' }
       const candidate = {
         id: nextId('cand'),
         hypothesisId: hypothesis.id,

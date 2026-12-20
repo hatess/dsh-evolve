@@ -3,6 +3,10 @@
  * baseline, on the same `taskClass`, and classify the result as improved,
  * worsened, neutral, confounded, or expired (architecture §3.4.3, §2.1 R2/R12).
  *
+ * The metric comes from the hypothesis (`outcome.expectedMetric`), never from a
+ * guess based on the change type, and the verdict respects the metric's good
+ * direction: for a `down` metric a NEGATIVE delta is the improvement.
+ *
  * @module dsh-evolve/host/outcomes/measuring
  */
 
@@ -29,12 +33,25 @@ export interface MeasureResult {
   status: OutcomeRecord['status']
   result?: OutcomeResult
   confoundedBy?: string[]
+  /** The treatment window extended to the current turn count. */
+  treatmentWindow?: { startSeq: number; endSeq: number }
 }
 
-/** The verdict of a percentage delta. */
-export function verdictOf(deltaPct: number): OutcomeResult['verdict'] {
-  if (deltaPct >= NEUTRAL_BAND_PCT) return 'improved'
-  if (deltaPct <= -NEUTRAL_BAND_PCT) return 'worsened'
+/**
+ * The verdict of a percentage delta, given the metric's good direction.
+ * @param deltaPct - the percentage change of the metric.
+ * @param direction - `up` when a higher value is better, `down` when lower is.
+ * @returns improved, worsened, or neutral.
+ */
+export function verdictOf(deltaPct: number, direction: 'up' | 'down' = 'up'): OutcomeResult['verdict'] {
+  const improved = direction === 'up'
+    ? deltaPct >= NEUTRAL_BAND_PCT
+    : deltaPct <= -NEUTRAL_BAND_PCT
+  const worsened = direction === 'up'
+    ? deltaPct <= -NEUTRAL_BAND_PCT
+    : deltaPct >= NEUTRAL_BAND_PCT
+  if (improved) return 'improved'
+  if (worsened) return 'worsened'
   return 'neutral'
 }
 
@@ -50,7 +67,11 @@ export function measureOutcome(input: MeasureInput): MeasureResult {
   }
   if (currentWindow === undefined) return { status: 'expired' }
 
-  const metric: MetricKey = outcome.result?.metric ?? pickMetric(outcome)
+  // A record written before `expectedMetric` existed cannot be measured on a
+  // guessed metric: it is expired so it never pollutes a posterior.
+  const metric: MetricKey | undefined = outcome.expectedMetric
+  if (metric === undefined) return { status: 'expired' }
+
   const baseline = outcome.baselineWindow.metrics[metric]
   const treatment = currentWindow.metrics[metric]
   if (baseline === undefined || treatment === undefined) return { status: 'expired' }
@@ -58,9 +79,13 @@ export function measureOutcome(input: MeasureInput): MeasureResult {
   const delta = treatment - baseline
   const deltaPct = baseline === 0 ? 0 : (delta / baseline) * 100
   const posterior = posteriorFromDelta(prior.alpha, prior.beta, delta)
-  const verdict = verdictOf(deltaPct)
+  const verdict = verdictOf(deltaPct, outcome.expectedDirection ?? 'up')
   return {
     status: 'measured',
+    treatmentWindow: {
+      startSeq: outcome.treatmentWindow?.startSeq ?? outcome.baselineWindow.endSeq,
+      endSeq: currentWindow.counts.turns,
+    },
     result: {
       metric,
       baseline,
@@ -71,29 +96,5 @@ export function measureOutcome(input: MeasureInput): MeasureResult {
       n: currentWindow.counts.turns,
       verdict,
     },
-  }
-}
-
-/** The metric a hypothesis targeted, recovered from the change type. */
-function pickMetric(outcome: OutcomeRecord): MetricKey {
-  switch (outcome.changeType) {
-    case 'prompt-tweak':
-    case 'preset-change':
-    case 'config-change':
-      return 'S1_TSR'
-    case 'tool-description':
-    case 'tool-strategy':
-    case 'skill-distill':
-      return 'S3_TUQ'
-    case 'failure-avoidance':
-      return 'S4_ERR'
-    case 'fewshot-add':
-      return 'S2_FPR'
-    case 'preference':
-    case 'project-context':
-    case 'experience':
-      return 'S6_EFN'
-    default:
-      return 'S1_TSR'
   }
 }

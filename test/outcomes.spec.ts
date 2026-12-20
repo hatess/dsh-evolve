@@ -28,7 +28,9 @@ function outcome(overrides: Partial<OutcomeRecord> = {}): OutcomeRecord {
     id: 'outc_1', changeId: 'chg_1', hypothesisId: 'hyp_1', changeType: 'prompt-tweak', targetId: 'system-prompt',
     layer: 'config', taskClass: 'code',
     baselineWindow: { startSeq: 0, endSeq: 3, metrics: { S1_TSR: 0.4 }, si: 0.4 },
-    treatmentWindow: null, status: 'registered', registeredAt: 1, ...overrides,
+    treatmentWindow: { startSeq: 3, endSeq: 3 }, status: 'registered', registeredAt: 1,
+    expectedMetric: 'S1_TSR', expectedDirection: 'up', expectedMinDeltaPct: 5,
+    ...overrides,
   }
 }
 
@@ -56,6 +58,29 @@ test('a worsening window measures as worsened', () => {
   const result = measureOutcome({ outcome: outcome({ baselineWindow: { startSeq: 0, endSeq: 3, metrics: { S1_TSR: 0.9 }, si: 0.9 } }), currentWindow: windowOf(), otherChangeIds: [], prior: { alpha: 1, beta: 1 } })
   assert.equal(result.result?.verdict, 'worsened')
   assert.ok(result.result!.significance < 0.5)
+})
+
+test('a down metric measures an improvement on a negative delta', () => {
+  const base = windowOf()
+  const result = measureOutcome({
+    outcome: outcome({
+      expectedMetric: 'S5_CD',
+      expectedDirection: 'down',
+      baselineWindow: { startSeq: 0, endSeq: 3, metrics: { S5_CD: 0.5 }, si: 0.4 },
+    }),
+    currentWindow: { ...base, metrics: { ...base.metrics, S5_CD: 0.2 } },
+    otherChangeIds: [],
+    prior: { alpha: 1, beta: 1 },
+  })
+  assert.equal(result.result?.metric, 'S5_CD')
+  assert.equal(result.result?.verdict, 'improved')
+  assert.ok(result.result!.deltaPct < 0)
+})
+
+test('a legacy outcome without expectedMetric expires instead of guessing', () => {
+  const legacy = outcome({ expectedMetric: undefined, expectedDirection: undefined })
+  const result = measureOutcome({ outcome: legacy, currentWindow: windowOf(), otherChangeIds: [], prior: { alpha: 1, beta: 1 } })
+  assert.equal(result.status, 'expired')
 })
 
 test('a window with another change is confounded', () => {
